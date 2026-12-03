@@ -284,7 +284,16 @@ class App extends React.Component<{}, {}> {
     };
     private initLayerPanel: boolean = false;
     private buttonInstance: any;
+     state = {
+        isPropertiesOpen: false
+    };
 
+
+    toggleProperties = () => {
+        this.setState({
+            isPropertiesOpen: !this.state.isPropertiesOpen
+        });
+    };
     constructor(props: any) {
         super(props);
         beforItem = this.beforeItemRender.bind(this);
@@ -347,7 +356,7 @@ class App extends React.Component<{}, {}> {
         mindmapFontColorChange = this.mindmapFontColorChangeEvent.bind(this);
         mindmapFontOpacityChange = this.mindmapFontOpacityChangeEvent.bind(this);
         moreShapes = this.moreShapesClick.bind(this);
-        uploadChange = this.onUploadSuccess.bind(this);
+        uploadChange = this.onDiagramFileSelected.bind(this);
         contextMenuOpenChange = this.arrangeMenuBeforeOpen.bind(this);
         contextMenuchange = this.diagramContextMenuOpen.bind(this.diagramEvents);
         mindMapLavelChange = this.DiagrammindMapLevel.bind(this);
@@ -836,7 +845,56 @@ class App extends React.Component<{}, {}> {
             }
         }
     }
+    public toggleMobilePanel(open: string, close: string): void {
+        const container: Element =
+            document.getElementsByClassName('diagrambuilder-container')[0];
 
+        container.classList.remove(close);
+        container.classList.toggle(open);
+
+        if (open === 'mobile-properties-open') {
+            const isOpen = container.classList.contains('mobile-properties-open');
+
+            this.setState({
+                isPropertiesOpen: isOpen
+            });
+            const propertyToggleHost: HTMLElement | null =
+                document.querySelector('.db-mobile-property-toggle-host');
+
+            if (propertyToggleHost) {
+                const isOpen: boolean =
+                    container.classList.contains('mobile-properties-open');
+
+                propertyToggleHost.classList.toggle(
+                    'e-wf-property-panel-open',
+                    isOpen
+                );
+
+                const propertyToggle: HTMLElement | null =
+                    propertyToggleHost.querySelector(
+                        '.e-wf-property-section-expand'
+                    );
+
+                if (propertyToggle) {
+                    propertyToggle.classList.toggle(
+                        'e-wf-property-section-expand-open',
+                        isOpen
+                    );
+
+                    propertyToggle.setAttribute(
+                        'aria-expanded',
+                        isOpen.toString()
+                    );
+                }
+            }
+        }
+
+        window.requestAnimationFrame((): void => {
+            if (this.diagram) {
+                this.diagram.updateViewPort();
+            }
+        });
+    }
     public hideMenuBar(): void {
         const expandcollapseicon: any = document.getElementById('btnHideToolbar') as HTMLElement;
         const button1: Button = expandcollapseicon.ej2_instances[0];
@@ -1033,39 +1091,126 @@ class App extends React.Component<{}, {}> {
     public tooltipCreated(args: object): void {
         this.tooltip.target = '.db-info-style';
     }
-    public onUploadSuccess(args: { [key: string]: any }): void {
-        (document.getElementsByClassName('sb-content-overlay')[0] as HTMLDivElement).style.display = 'none';
-        if (args.operation !== 'remove') {
-            const file1: { [key: string]: any } = args.file as { [key: string]: any };
-            const file: Blob = file1.rawFile as Blob;
-            OrgChartUtilityMethods.fileType = file1.type.toString();
-            const reader: FileReader = new FileReader();
-            if (OrgChartUtilityMethods.fileType.toLowerCase() === 'jpg' || OrgChartUtilityMethods.fileType.toLowerCase() === 'png') {
-                reader.readAsDataURL(file);
-                reader.onloadend = this.setImage.bind(this);
-            } else {
-                reader.readAsText(file);
-                if (OrgChartUtilityMethods.fileType === 'json' && CommonKeyboardCommands.isOpen) {
-                    reader.onloadend = this.loadDiagram.bind(this);
-                } else {
-                    OrgChartUtilityMethods.isUploadSuccess = true;
-                    reader.onloadend = OrgChartUtilityMethods.readFile.bind(OrgChartUtilityMethods);
+    public onDiagramFileSelected(
+        args: { [key: string]: any }
+    ): void {
+        /*
+         * Prevent the EJ2 Uploader from posting the selected JSON
+         * file to the configured remote save URL.
+         */
+        args.cancel = true;
+
+        const fileInfo: { [key: string]: any } | null =
+            args.filesData && args.filesData.length > 0
+                ? args.filesData[0]
+                : null;
+
+        const file: File | null =
+            fileInfo && fileInfo.rawFile
+                ? fileInfo.rawFile as File
+                : null;
+
+        if (!file) {
+            CommonKeyboardCommands.isOpen = false;
+            console.error('Unable to access the selected JSON file.');
+            return;
+        }
+
+        const fileName: string =
+            fileInfo.name || file.name || '';
+
+        const extension: string =
+            fileName.lastIndexOf('.') !== -1
+                ? fileName
+                    .substring(fileName.lastIndexOf('.') + 1)
+                    .toLowerCase()
+                : '';
+
+        if (extension !== 'json') {
+            CommonKeyboardCommands.isOpen = false;
+
+            if (this.defaultupload) {
+                this.defaultupload.clearAll();
+            }
+
+            console.error('Please select a valid JSON file.');
+            return;
+        }
+
+        const reader: FileReader = new FileReader();
+
+        reader.onload = (
+            event: ProgressEvent<FileReader>
+        ): void => {
+            try {
+                const jsonContent: string =
+                    event.target &&
+                        typeof event.target.result === 'string'
+                        ? event.target.result
+                        : '';
+                if (!jsonContent.trim()) {
+                    throw new Error(
+                        'The selected JSON file is empty.'
+                    );
+                }
+                // Validate JSON syntax before passing it to PageCreation.
+                JSON.parse(jsonContent);
+
+                /*
+                 * Do not use diagram.loadDiagram(jsonContent) here.
+                 * Diagram Builder saves pageOptionList, activePage
+                 * and diagramType around the actual diagram data.
+                 */
+                this.page.loadPage(jsonContent);
+                this.page.loadDiagramSettings();
+                const nameElement: HTMLElement | null =
+                    document.getElementById('diagramName');
+                if (nameElement) {
+                    const dotIndex: number =
+                        fileName.lastIndexOf('.');
+
+                    const baseName: string =
+                        dotIndex > -1
+                            ? fileName.substring(0, dotIndex)
+                            : fileName;
+
+                    nameElement.textContent =
+                        baseName || 'Untitled Diagram';
+                }
+                if (this.fileUploadDialog) {
+                    this.fileUploadDialog.hide();
+                }
+            } catch (error) {
+                this.selectedItem.isLoading = false;
+                console.error(
+                    'Unable to load the Diagram Builder JSON file:',
+                    error
+                );
+            } finally {
+                CommonKeyboardCommands.isOpen = false;
+
+                if (this.defaultupload) {
+                    this.defaultupload.clearAll();
                 }
             }
+        };
+        reader.onerror = (): void => {
             CommonKeyboardCommands.isOpen = false;
-        }
+            this.selectedItem.isLoading = false;
+            console.error(
+                'Unable to read the selected JSON file.'
+            );
+            if (this.defaultupload) {
+                this.defaultupload.clearAll();
+            }
+        };
+        reader.readAsText(file);
     }
     public setImage(event: ProgressEvent): void {
        
         const node: NodeModel = (this.selectedItem.selectedDiagram.selectedItems.nodes as NodeModel[])[0];
         const imageSource = (event.target as FileReader).result as string;
         node.shape = { type: 'Image', source: imageSource, align: 'None' };
-    }
-
-    public loadDiagram(event: ProgressEvent): void {
-        this.page.loadPage(((event.target as FileReader).result as string).toString());
-        this.page.loadDiagramSettings();
-        this.fileUploadDialog.hide();
     }
 
     public onUploadFailure(args: { [key: string]: any }): void {
@@ -1128,8 +1273,8 @@ class App extends React.Component<{}, {}> {
                                     <u>Browse</u>
                                 </a>
                             </span>
-                            <UploaderComponent ref={(defaultupload: UploaderComponent | null)  => (this.defaultupload as UploaderComponent) = (defaultupload as UploaderComponent)} id='defaultfileupload' asyncSettings={this.path} success={uploadChange} failure={this.onUploadFailure}
-                                progress={this.onUploadFileSelected} allowedExtensions={this.selectedItem.orgDataSettings.extensionType} />
+                            <UploaderComponent ref={(defaultupload: UploaderComponent | null) => { if (defaultupload) { this.defaultupload = defaultupload; } }}
+                                id='defaultfileupload' showFileList={false} autoUpload={false} multiple={false} selected={uploadChange} allowedExtensions={this.selectedItem.orgDataSettings.extensionType} />
                         </div>
                     </div >
                 </div >
@@ -2083,7 +2228,7 @@ class App extends React.Component<{}, {}> {
                         </div>
                         <div className='db-toolbar-editor'>
                             <div className='db-toolbar-container'>
-                                <ToolbarComponent ref={(toolbar: ToolbarComponent | null) => {this.toolbarEditor = toolbar as ToolbarComponent}} id='toolbarEditor' overflowMode='Scrollable' clicked={tooledit}>
+                                <ToolbarComponent ref={(toolbar: ToolbarComponent | null) => {this.toolbarEditor = toolbar as ToolbarComponent}} id='toolbarEditor' overflowMode={window.innerWidth <= 768 ? 'Scrollable' : 'Popup'} clicked={tooledit}>
                                     <ItemsDirective>
                                         <ItemDirective prefixIcon="sf-icon-Undo tb-icons" tooltipText="Undo" cssClass="tb-item-start tb-item-undo" />
                                         <ItemDirective prefixIcon="sf-icon-Redo tb-icons" tooltipText="Redo" cssClass="tb-item-end tb-item-redo" />
@@ -2148,6 +2293,25 @@ class App extends React.Component<{}, {}> {
                             </div>
                         </div>
                         <div className='main-content' role='main'>
+                            <div className="db-mobile-panel-toggles">
+                                <button type="button" className="db-mobile-toggle-btn" aria-label="Toggle shapes panel" onClick={() => this.toggleMobilePanel('mobile-palette-open', 'mobile-properties-open')}>Shapes</button>
+                            </div>
+                            <button
+                                type="button"
+                                className="db-mobile-toggle-btn db-mobile-properties-toggle"
+                                aria-label="Toggle properties panel"
+                                onClick={() =>
+                                    this.toggleMobilePanel(
+                                        'mobile-properties-open',
+                                        'mobile-palette-open'
+                                    )
+                                }
+                            >
+                                <span
+                                    className={`e-icons e-chevron-left ${this.state.isPropertiesOpen ? 'property-open' : ''
+                                        }`}
+                                />
+                            </button>
                             <div className="db-diagram-container">
                                 <div id="diagramContainerDiv" className='db-current-diagram-container'>
                                     <DiagramComponent ref={(diagram: DiagramComponent) => {((this.diagram as DiagramComponent) = diagram as DiagramComponent)}} id="diagram" width={"100%"} height={"100%"}
