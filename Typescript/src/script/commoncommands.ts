@@ -52,14 +52,53 @@ export abstract class CommonKeyboardCommands {
         }
     }
 
-    public static openUploadBox(isOpen: boolean, extensionType: string): void {
-        let defaultUpload: any = document.getElementById('defaultfileupload');
-        defaultUpload = defaultUpload.ej2_instances[0];
+    public static openUploadBox(
+        isOpen: boolean,
+        extensionType: string
+    ): void {
+        const uploaderInput: HTMLElement | null =
+            document.getElementById('defaultfileupload');
+        if (!uploaderInput) {
+            console.error(
+                'The Diagram Builder file uploader was not found.'
+            );
+            return;
+        }
+        const uploaderInstances: any[] =
+            (uploaderInput as any).ej2_instances;
+        const defaultUpload: any =
+            uploaderInstances && uploaderInstances.length > 0
+                ? uploaderInstances[0]
+                : null;
+        if (!defaultUpload) {
+            console.error(
+                'The Diagram Builder uploader instance was not initialized.'
+            );
+            return;
+        }
         defaultUpload.clearAll();
-        this.selectedItem.orgDataSettings.extensionType = defaultUpload.allowedExtensions = extensionType;
+        this.selectedItem.orgDataSettings.extensionType =
+            extensionType;
+        defaultUpload.allowedExtensions =
+            extensionType;
         defaultUpload.dataBind();
         this.isOpen = isOpen;
-        (document.getElementsByClassName('e-file-select-wrap')[0].children[0] as HTMLButtonElement).click();
+        const uploaderWrapper: Element | null =
+            uploaderInput.closest('.e-upload');
+        const browseButton: HTMLButtonElement | null =
+            uploaderWrapper
+                ? uploaderWrapper.querySelector(
+                    '.e-file-select-wrap button'
+                ) as HTMLButtonElement
+                : null;
+        if (!browseButton) {
+            this.isOpen = false;
+            console.error(
+                'The Diagram Builder uploader browse button was not found.'
+            );
+            return;
+        }
+        browseButton.click();
     }
 
     public static addCommonCommands(commands: CommandModel[]): CommandModel[] {

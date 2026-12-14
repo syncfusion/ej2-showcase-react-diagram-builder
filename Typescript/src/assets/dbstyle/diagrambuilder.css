@@ -2391,6 +2391,9 @@ input.e-input::selection,
     color: #515151;
     font-size: 12px;
 }
+.db-toolbar-editor #toolbarEditor_nav {
+    display: none !important;
+}
 /* Not Needed As of Now */
 
 /* #shortCutDialog .e-dlg-header-content + .e-dlg-content {
