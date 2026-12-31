@@ -2192,6 +2192,7 @@ class App extends React.Component<{}, {}> {
     public render() {
         return (
             <div>
+                <h1>React Diagram Builder</h1>
                 <ContextMenuComponent id='arrangeContextMenu' ref={(arrangeContextMenu: ContextMenuComponent | null) => { this.arrangeContextMenu = arrangeContextMenu as ContextMenuComponent; }} animationSettings={this.animationSettings} items={this.dropDownDataSources.arrangeMenuItems}
                     onOpen={arrangeContextMenuOpen} cssClass="arrangeMenu" beforeItemRender={beforItem}
                     select={contextMenuClickEvent} beforeClose={() => this.arrangeMenuBeforeClose} />
