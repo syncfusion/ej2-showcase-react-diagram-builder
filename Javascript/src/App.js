@@ -1849,6 +1849,7 @@ class App extends React.Component {
     }
     render() {
         return (<div>
+                <h1>React Diagram Builder</h1>
                 <ContextMenuComponent id='arrangeContextMenu' ref={arrangeContextMenu => (this.arrangeContextMenu) = arrangeContextMenu} animationSettings={this.animationSettings} items={this.dropDownDataSources.arrangeMenuItems} onOpen={contextMenuOpenChange} cssClass="arrangeMenu" beforeItemRender={beforItem} select={contextMenuClickEvent} beforeClose={() => this.arrangeMenuBeforeClose}/>
                 <div className="diagrambuilder-container" style={{ display: "none" }}>
                     <div className='header navbar'>
